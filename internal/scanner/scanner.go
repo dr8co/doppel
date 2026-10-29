@@ -83,10 +83,6 @@ func GroupFilesBySizeWithOptions(ctx context.Context,
 				stats.SkippedDirs++
 				return filepath.SkipDir
 			}
-			if dirEnt.Type()&os.ModeSymlink != 0 {
-				stats.SkippedFiles++
-				return nil
-			}
 
 			if dirEnt.Type().IsRegular() {
 				info, err := dirEnt.Info()
