@@ -50,24 +50,6 @@ func main() {
 		exit(1)
 	}()
 
-	appConfig := config.DefaultConfig()
-	loadConfig := func(ctx context.Context, command *cli.Command) (*config.Config, error) {
-		if !command.IsSet("config") {
-			return config.LoadWithMode(ctx, "", "")
-		}
-
-		configValue := strings.TrimSpace(command.String("config"))
-		if config.ShouldIgnoreConfig(configValue) {
-			return config.DefaultConfig(), nil
-		}
-
-		configPath, err := pathutil.ValidateRegularFile(configValue)
-		if err != nil {
-			return nil, fmt.Errorf("failed to parse the config: %w", err)
-		}
-		return config.LoadWithMode(ctx, configPath, "")
-	}
-
 	app := &cli.Command{
 		Name:    "doppel",
 		Usage:   "Find duplicate files across directories",
@@ -98,18 +80,18 @@ and supports extensive filtering options to exclude unwanted files and directori
 			},
 			&cli.StringFlag{
 				Name:  "config",
-				Usage: "Path to the TOML configuration file",
+				Usage: "Path to the configuration file",
 			},
 		},
 		Commands: []*cli.Command{
-			cmd.FindCommand(&appConfig.Find, loadConfig),
-			cmd.CleanCommand(&appConfig.Clean, loadConfig),
+			cmd.FindCommand(loadConfig),
+			cmd.CleanCommand(loadConfig),
 		},
 		DefaultCommand:        "find",
 		Suggest:               true,
 		EnableShellCompletion: true,
 		Before: func(ctx context.Context, command *cli.Command) (context.Context, error) {
-			logCloser, newCtx, err := initialize(ctx, command, appConfig)
+			logCloser, newCtx, err := initialize(ctx, command)
 			closer = logCloser
 			return newCtx, err
 		},
@@ -125,9 +107,32 @@ and supports extensive filtering options to exclude unwanted files and directori
 	}
 }
 
+// loadconfig loads the application configuration.
+func loadConfig(ctx context.Context, command *cli.Command) (*config.Config, error) {
+	if !command.IsSet("config") {
+		return config.LoadWithMode(ctx, "", "")
+	}
+
+	configValue := strings.TrimSpace(command.String("config"))
+	if config.ShouldIgnoreConfig(configValue) {
+		return config.DefaultConfig(), nil
+	}
+
+	configPath, err := pathutil.ValidateRegularFile(configValue)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse the config: %w", err)
+	}
+	return config.LoadWithMode(ctx, configPath, "")
+}
+
 // initialize sets up the logging system based on CLI flags and configuration.
-func initialize(ctx context.Context, command *cli.Command, cfg *config.Config) (io.Closer, context.Context, error) {
-	// Override with CLI flags
+func initialize(ctx context.Context, command *cli.Command) (io.Closer, context.Context, error) {
+	cfg, err := loadConfig(ctx, command)
+	// Ignore loading errors at startup
+	if err != nil {
+		cfg = config.DefaultConfig()
+	}
+	// Override log options with CLI options
 	if command.IsSet("log-level") {
 		cfg.Log.Level = command.String("log-level")
 	}
