@@ -27,24 +27,84 @@ func CleanCommand(loadConfig ConfigLoader) *cli.Command {
 		Usage:     "Remove duplicate files according to an explicit retention policy",
 		ArgsUsage: "[directories...] or --files [files...] or --files-from <file>",
 		Flags: []cli.Flag{
-			&cli.IntFlag{Name: "workers", Aliases: []string{"w"}, Value: runtime.NumCPU(), Usage: "Number of worker goroutines for hashing"},
-			&cli.BoolFlag{Name: "verbose", Aliases: []string{"v"}, Usage: "Enable verbose scan output"},
-			&cli.BoolFlag{Name: "quiet", Usage: "Suppress scan progress"},
-			&cli.BoolFlag{Name: "files", Usage: "Treat positional arguments as explicit regular files"},
-			&cli.StringFlag{Name: "files-from", Usage: "Read regular file paths from a file, or '-' for stdin"},
-			&cli.BoolFlag{Name: "null", Usage: "Read NUL-delimited paths from --files-from"},
-			&cli.BoolFlag{Name: "ignore-empty-paths", Usage: "Ignore empty paths from --files-from"},
-			&cli.BoolFlag{Name: "ignore-hardlinks", Usage: "Treat hard-linked paths as one underlying file"},
-			&cli.StringFlag{Name: "exclude", Usage: "Comma-separated glob patterns to exclude files and directories"},
-			&cli.IntFlag{Name: "max-depth", Usage: "Maximum containing-directory depth to scan (0 = root level)", DefaultText: "unlimited"},
-			&cli.StringFlag{Name: "exclude-dirs", Usage: "Comma-separated directory glob patterns to exclude"},
-			&cli.StringFlag{Name: "exclude-files", Usage: "Comma-separated file glob patterns to exclude"},
-			&cli.StringFlag{Name: "min-size", Usage: "Minimum file size"},
-			&cli.StringFlag{Name: "max-size", Usage: "Maximum file size"},
-			&cli.StringFlag{Name: "mode", Value: "delete", Usage: "Action: delete, trash, or replace-with-hardlink"},
-			&cli.StringFlag{Name: "keep", Usage: "Required retention policy: newest, oldest, shortest-path, or first"},
-			&cli.BoolFlag{Name: "dry-run", Usage: "Show selected actions without changing files"},
-			&cli.BoolFlag{Name: "yes", Aliases: []string{"y"}, Usage: "Skip interactive confirmation"},
+			&cli.IntFlag{
+				Name:    "workers",
+				Aliases: []string{"w"},
+				Value:   runtime.NumCPU(),
+				Usage:   "Number of worker goroutines for hashing",
+			},
+			&cli.BoolFlag{
+				Name:    "verbose",
+				Aliases: []string{"v"},
+				Usage:   "Enable verbose scan output",
+			},
+			&cli.BoolFlag{
+				Name:  "quiet",
+				Usage: "Suppress scan progress",
+			},
+			&cli.BoolFlag{
+				Name:  "files",
+				Usage: "Treat positional arguments as explicit regular files",
+			},
+			&cli.StringFlag{
+				Name:  "files-from",
+				Usage: "Read regular file paths from a file, or '-' for stdin",
+			},
+			&cli.BoolFlag{
+				Name:  "null",
+				Usage: "Read NUL-delimited paths from --files-from",
+			},
+			&cli.BoolFlag{
+				Name:  "ignore-empty-paths",
+				Usage: "Ignore empty paths from --files-from",
+			},
+			&cli.BoolFlag{
+				Name:  "ignore-hardlinks",
+				Usage: "Treat hard-linked paths as one underlying file",
+			},
+			&cli.StringFlag{
+				Name:  "exclude",
+				Usage: "Comma-separated glob patterns to exclude files and directories",
+			},
+			&cli.IntFlag{
+				Name:        "max-depth",
+				Usage:       "Maximum containing-directory depth to scan (0 = root level)",
+				DefaultText: "unlimited",
+			},
+			&cli.StringFlag{
+				Name:  "exclude-dirs",
+				Usage: "Comma-separated directory glob patterns to exclude",
+			},
+			&cli.StringFlag{
+				Name:  "exclude-files",
+				Usage: "Comma-separated file glob patterns to exclude",
+			},
+			&cli.StringFlag{
+				Name:  "min-size",
+				Usage: "Minimum file size",
+			},
+			&cli.StringFlag{
+				Name:  "max-size",
+				Usage: "Maximum file size",
+			},
+			&cli.StringFlag{
+				Name:  "mode",
+				Value: "delete",
+				Usage: "Action: delete, trash, or replace-with-hardlink",
+			},
+			&cli.StringFlag{
+				Name:  "keep",
+				Usage: "Required retention policy: newest, oldest, shortest-path, or first",
+			},
+			&cli.BoolFlag{
+				Name:  "dry-run",
+				Usage: "Show selected actions without changing files",
+			},
+			&cli.BoolFlag{
+				Name:    "yes",
+				Aliases: []string{"y"},
+				Usage:   "Skip interactive confirmation",
+			},
 		},
 		Action: func(ctx context.Context, c *cli.Command) error {
 			loaded, err := loadConfig(ctx, c)
@@ -56,90 +116,18 @@ func CleanCommand(loadConfig ConfigLoader) *cli.Command {
 	}
 }
 
-//nolint:gocyclo
 func cleanDuplicatesCmd(ctx context.Context, c *cli.Command, loaded *config.Config) error {
 	cleanCfg := loaded.Clean
 	findCfg := loaded.Find
-	if cleanCfg.Workers != 0 {
-		findCfg.Workers = cleanCfg.Workers
-	}
-	if cleanCfg.Verbose {
-		findCfg.Verbose = true
-	}
-	if cleanCfg.Quiet {
-		findCfg.Quiet = true
-	}
-	if cleanCfg.Exclude != "" {
-		findCfg.Exclude = cleanCfg.Exclude
-	}
-	if cleanCfg.MaxDepth != nil {
-		maxDepth := *cleanCfg.MaxDepth
-		findCfg.MaxDepth = &maxDepth
-	}
-	if cleanCfg.ExcludeDirs != "" {
-		findCfg.ExcludeDirs = cleanCfg.ExcludeDirs
-	}
-	if cleanCfg.ExcludeFiles != "" {
-		findCfg.ExcludeFiles = cleanCfg.ExcludeFiles
-	}
-	if cleanCfg.MinSize != "" {
-		findCfg.MinSize = cleanCfg.MinSize
-	}
-	if cleanCfg.MaxSize != "" {
-		findCfg.MaxSize = cleanCfg.MaxSize
-	}
-	if cleanCfg.IgnoreHardlinks {
-		findCfg.IgnoreHardlinks = true
-	}
+	overrideFindWithCleanCfg(&cleanCfg, &findCfg)
+
 	dryRun := cleanCfg.DryRun
 	if c.IsSet("dry-run") {
 		dryRun = c.Bool("dry-run")
 	}
-	if c.IsSet("mode") {
-		cleanCfg.Mode = c.String("mode")
-	}
-	if c.IsSet("keep") {
-		cleanCfg.Keep = c.String("keep")
-	}
-	if err := clean.ValidatePolicy(cleanCfg.Keep); err != nil {
+
+	if err := overrideCleanFindWithFlags(c, &cleanCfg, &findCfg); err != nil {
 		return err
-	}
-	if err := clean.ValidateMode(cleanCfg.Mode); err != nil {
-		return err
-	}
-	if cleanCfg.Mode == clean.ModeTrash && !trash.Supported() {
-		return errors.New("trash mode is not supported on this platform")
-	}
-	if c.IsSet("workers") {
-		findCfg.Workers = c.Int("workers")
-	}
-	if c.IsSet("verbose") {
-		findCfg.Verbose = c.Bool("verbose")
-	}
-	if c.IsSet("quiet") {
-		findCfg.Quiet = c.Bool("quiet")
-	}
-	if c.IsSet("exclude") {
-		findCfg.Exclude = c.String("exclude")
-	}
-	if c.IsSet("max-depth") {
-		maxDepth := c.Int("max-depth")
-		findCfg.MaxDepth = &maxDepth
-	}
-	if c.IsSet("exclude-dirs") {
-		findCfg.ExcludeDirs = c.String("exclude-dirs")
-	}
-	if c.IsSet("exclude-files") {
-		findCfg.ExcludeFiles = c.String("exclude-files")
-	}
-	if c.IsSet("min-size") {
-		findCfg.MinSize = c.String("min-size")
-	}
-	if c.IsSet("max-size") {
-		findCfg.MaxSize = c.String("max-size")
-	}
-	if c.IsSet("ignore-hardlinks") {
-		findCfg.IgnoreHardlinks = c.Bool("ignore-hardlinks")
 	}
 	if findCfg.Quiet && findCfg.Verbose {
 		return errors.New("--quiet cannot be combined with --verbose")
@@ -196,6 +184,90 @@ func cleanDuplicatesCmd(ctx context.Context, c *cli.Command, loaded *config.Conf
 	_, _ = fmt.Fprintf(os.Stdout, "Processed %d target(s), %d failed.\n", len(results), failed)
 	if failed > 0 {
 		return fmt.Errorf("%d clean action(s) failed", failed)
+	}
+	return nil
+}
+
+func overrideFindWithCleanCfg(cleanCfg *config.CleanConfig, findCfg *config.FindConfig) {
+	if cleanCfg.Workers != 0 {
+		findCfg.Workers = cleanCfg.Workers
+	}
+	if cleanCfg.Verbose {
+		findCfg.Verbose = true
+	}
+	if cleanCfg.Quiet {
+		findCfg.Quiet = true
+	}
+	if cleanCfg.Exclude != "" {
+		findCfg.Exclude = cleanCfg.Exclude
+	}
+	if cleanCfg.MaxDepth != nil {
+		maxDepth := *cleanCfg.MaxDepth
+		findCfg.MaxDepth = &maxDepth
+	}
+	if cleanCfg.ExcludeDirs != "" {
+		findCfg.ExcludeDirs = cleanCfg.ExcludeDirs
+	}
+	if cleanCfg.ExcludeFiles != "" {
+		findCfg.ExcludeFiles = cleanCfg.ExcludeFiles
+	}
+	if cleanCfg.MinSize != "" {
+		findCfg.MinSize = cleanCfg.MinSize
+	}
+	if cleanCfg.MaxSize != "" {
+		findCfg.MaxSize = cleanCfg.MaxSize
+	}
+	if cleanCfg.IgnoreHardlinks {
+		findCfg.IgnoreHardlinks = true
+	}
+}
+
+func overrideCleanFindWithFlags(c *cli.Command, cleanCfg *config.CleanConfig, findCfg *config.FindConfig) error {
+	if c.IsSet("mode") {
+		cleanCfg.Mode = c.String("mode")
+	}
+	if c.IsSet("keep") {
+		cleanCfg.Keep = c.String("keep")
+	}
+	if err := clean.ValidatePolicy(cleanCfg.Keep); err != nil {
+		return err
+	}
+	if err := clean.ValidateMode(cleanCfg.Mode); err != nil {
+		return err
+	}
+	if cleanCfg.Mode == clean.ModeTrash && !trash.Supported() {
+		return errors.New("trash mode is not supported on this platform")
+	}
+	if c.IsSet("workers") {
+		findCfg.Workers = c.Int("workers")
+	}
+	if c.IsSet("verbose") {
+		findCfg.Verbose = c.Bool("verbose")
+	}
+	if c.IsSet("quiet") {
+		findCfg.Quiet = c.Bool("quiet")
+	}
+	if c.IsSet("exclude") {
+		findCfg.Exclude = c.String("exclude")
+	}
+	if c.IsSet("max-depth") {
+		maxDepth := c.Int("max-depth")
+		findCfg.MaxDepth = &maxDepth
+	}
+	if c.IsSet("exclude-dirs") {
+		findCfg.ExcludeDirs = c.String("exclude-dirs")
+	}
+	if c.IsSet("exclude-files") {
+		findCfg.ExcludeFiles = c.String("exclude-files")
+	}
+	if c.IsSet("min-size") {
+		findCfg.MinSize = c.String("min-size")
+	}
+	if c.IsSet("max-size") {
+		findCfg.MaxSize = c.String("max-size")
+	}
+	if c.IsSet("ignore-hardlinks") {
+		findCfg.IgnoreHardlinks = c.Bool("ignore-hardlinks")
 	}
 	return nil
 }
