@@ -32,7 +32,7 @@ func NewFileProvider(path string, priority int) *FileProvider {
 	ext := strings.ToLower(filepath.Ext(path))
 	format := tomlStr
 	switch ext {
-	case ".yaml", ".yml":
+	case ".yaml":
 		format = yamlStr
 	case ".json":
 		format = jsonStr
@@ -82,7 +82,7 @@ func (p *FileProvider) Load(ctx context.Context) (*Config, error) {
 		if err := toml.Unmarshal(data, config); err != nil {
 			return nil, fmt.Errorf("failed to decode TOML: %w", err)
 		}
-	case yamlStr, "yml":
+	case yamlStr:
 		if err := yaml.Unmarshal(data, config); err != nil {
 			return nil, fmt.Errorf("failed to decode YAML: %w", err)
 		}
