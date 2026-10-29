@@ -13,15 +13,13 @@ import (
 )
 
 func newTestCleanCommand() *cli.Command {
-	cfg := config.DefaultConfig()
-	return CleanCommand(&cfg.Clean, func(context.Context, *cli.Command) (*config.Config, error) {
+	return CleanCommand(func(context.Context, *cli.Command) (*config.Config, error) {
 		return config.DefaultConfig(), nil
 	})
 }
 
 func TestCleanCommandRejectsMixedExclusionModes(t *testing.T) {
-	cfg := config.DefaultConfig()
-	command := CleanCommand(&cfg.Clean, func(context.Context, *cli.Command) (*config.Config, error) {
+	command := CleanCommand(func(context.Context, *cli.Command) (*config.Config, error) {
 		return config.DefaultConfig(), nil
 	})
 	err := command.Run(context.Background(), []string{"clean", "--exclude", "*.log", "--exclude-dirs", ".git", "--keep", "first"})
@@ -67,10 +65,10 @@ func TestCleanDryRunDoesNotMutate(t *testing.T) {
 
 func TestCleanHonorsConfiguredDryRun(t *testing.T) {
 	first, second := makeDuplicateFiles(t)
-	loaded := config.DefaultConfig()
-	loaded.Clean.Keep = "first"
-	loaded.Clean.DryRun = true
-	command := CleanCommand(&loaded.Clean, func(context.Context, *cli.Command) (*config.Config, error) {
+	command := CleanCommand(func(context.Context, *cli.Command) (*config.Config, error) {
+		loaded := config.DefaultConfig()
+		loaded.Clean.Keep = "first"
+		loaded.Clean.DryRun = true
 		return loaded, nil
 	})
 	if err := command.Run(context.Background(), []string{"clean", "--files", first, second}); err != nil {

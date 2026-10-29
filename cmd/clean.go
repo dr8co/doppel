@@ -21,7 +21,7 @@ import (
 
 // CleanCommand returns the CLI command that scans for duplicate files and
 // applies the configured cleanup action.
-func CleanCommand(cfg *config.CleanConfig, loadConfig ConfigLoader) *cli.Command {
+func CleanCommand(loadConfig ConfigLoader) *cli.Command {
 	return &cli.Command{
 		Name:      "clean",
 		Usage:     "Remove duplicate files according to an explicit retention policy",
@@ -51,7 +51,6 @@ func CleanCommand(cfg *config.CleanConfig, loadConfig ConfigLoader) *cli.Command
 			if err != nil {
 				return err
 			}
-			*cfg = loaded.Clean
 			return cleanDuplicatesCmd(ctx, c, loaded)
 		},
 	}

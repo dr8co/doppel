@@ -16,8 +16,7 @@ import (
 )
 
 func newTestFindCommand() *cli.Command {
-	cfg := config.DefaultConfig()
-	return FindCommand(&cfg.Find, func(context.Context, *cli.Command) (*config.Config, error) {
+	return FindCommand(func(context.Context, *cli.Command) (*config.Config, error) {
 		return config.DefaultConfig(), nil
 	})
 }
@@ -68,13 +67,13 @@ func TestFindCommandUsesConfiguredOutputOptions(t *testing.T) {
 		}
 	}
 
-	loaded := config.DefaultConfig()
-	loaded.Find.OutputFile = outputFile
-	loaded.Find.PathsOnly = true
-	loaded.Find.Print0 = true
-	loaded.Find.Quiet = true
-	loaded.Find.FailOnDuplicates = true
-	command := FindCommand(&loaded.Find, func(context.Context, *cli.Command) (*config.Config, error) {
+	command := FindCommand(func(context.Context, *cli.Command) (*config.Config, error) {
+		loaded := config.DefaultConfig()
+		loaded.Find.OutputFile = outputFile
+		loaded.Find.PathsOnly = true
+		loaded.Find.Print0 = true
+		loaded.Find.Quiet = true
+		loaded.Find.FailOnDuplicates = true
 		return loaded, nil
 	})
 	err := command.Run(context.Background(), []string{"find", "--files", first, second})

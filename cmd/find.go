@@ -38,7 +38,7 @@ type ConfigLoader func(context.Context, *cli.Command) (*config.Config, error)
 var ErrDuplicatesFound = errors.New("duplicates found")
 
 // FindCommand returns the find command configuration.
-func FindCommand(cfg *config.FindConfig, loadConfig ConfigLoader) *cli.Command {
+func FindCommand(loadConfig ConfigLoader) *cli.Command {
 	return &cli.Command{
 		Name:    "find",
 		Aliases: []string{"search", "f"},
@@ -160,17 +160,13 @@ Files are compared by their hashes after filtration.`,
 			if err != nil {
 				return err
 			}
-			*cfg = loaded.Find
-			return findDuplicatesCmd(ctx, c, cfg)
+			return findDuplicatesCmd(ctx, c, &loaded.Find)
 		},
 	}
 }
 
-// findDuplicatesCmd is the action function for the find command.
-//
-//nolint:gocyclo
-func findDuplicatesCmd(ctx context.Context, c *cli.Command, cfg *config.FindConfig) error {
-	// Override with CLI flags
+// overrideWithFlags overrides cfg with CLI flags.
+func overrideWithFlags(c *cli.Command, cfg *config.FindConfig) {
 	if c.IsSet("workers") {
 		cfg.Workers = c.Int("workers")
 	}
@@ -226,6 +222,12 @@ func findDuplicatesCmd(ctx context.Context, c *cli.Command, cfg *config.FindConf
 	if c.IsSet("reverse") {
 		cfg.SortReverse = c.Bool("reverse")
 	}
+}
+
+// findDuplicatesCmd is the action function for the find command.
+func findDuplicatesCmd(ctx context.Context, c *cli.Command, cfg *config.FindConfig) error {
+	overrideWithFlags(c, cfg)
+
 	quiet := cfg.Quiet
 	if quiet && cfg.Verbose {
 		return errors.New("--quiet cannot be combined with --verbose")
