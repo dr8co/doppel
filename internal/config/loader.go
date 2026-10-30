@@ -118,7 +118,7 @@ func (l *Loader) Load(ctx context.Context) (*Config, error) {
 	for _, provider := range slices.Backward(providers) {
 		providerConfig, err := provider.Load(ctx)
 		if err != nil {
-			logger.Error("Failed to load from provider",
+			logger.Error("Failed to load config from provider",
 				"provider", provider.Name(),
 				"error", err)
 			errs = append(errs, fmt.Errorf("provider %s: %w", provider.Name(), err))

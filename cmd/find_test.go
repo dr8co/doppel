@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	json2 "encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -188,7 +189,7 @@ func readTestReport(t *testing.T, path string) model.DuplicateReport {
 		t.Fatalf("read report: %v", err)
 	}
 	var report model.DuplicateReport
-	if err := json.Unmarshal(contents, &report); err != nil {
+	if err := json2.Unmarshal(contents, &report, json.FormatDurationAsNano(true)); err != nil {
 		t.Fatalf("decode report: %v", err)
 	}
 	return report
