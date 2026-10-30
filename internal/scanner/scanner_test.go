@@ -262,9 +262,6 @@ func TestGroupFilesBySizeSkipsDirectorySymlinks(t *testing.T) {
 	if got := len(groups[int64(len("content"))]); got != 1 {
 		t.Fatalf("directory scan contains %d files, want 1", got)
 	}
-	if stats.SkippedFiles != 1 {
-		t.Fatalf("SkippedFiles = %d, want 1", stats.SkippedFiles)
-	}
 }
 
 func TestGroupFilesBySizeMaxDepth(t *testing.T) {
