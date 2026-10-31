@@ -7,14 +7,14 @@ import (
 	"testing"
 
 	"github.com/zeebo/xxh3"
-	"lukechampine.com/blake3"
+	"github.com/zeebo/blake3"
 )
 
 const chunkSize = 64 * 1024 // 64 KB
 
 // HashFile computes Blake3 hash of the entire file.
 func hashFile(filePath string) (string, error) {
-	hasher := blake3.New(32, nil)
+	hasher := blake3.New()
 	buf := make([]byte, chunkSize)
 
 	return HashFile(filePath, hasher, buf)
@@ -79,7 +79,7 @@ func TestHashFile(t *testing.T) {
 			}
 
 			// Compute the expected hash
-			hasher := blake3.New(32, nil)
+			hasher := blake3.New()
 			_, err = hasher.Write([]byte(tt.content))
 			if err != nil {
 				t.Fatalf("Failed to compute expected hash: %v", err)

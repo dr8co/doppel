@@ -22,7 +22,7 @@ import (
 
 	"github.com/briandowns/spinner"
 	"github.com/zeebo/xxh3"
-	"lukechampine.com/blake3"
+	"github.com/zeebo/blake3"
 
 	"github.com/dr8co/doppel/internal/logger"
 	"github.com/dr8co/doppel/internal/model"
@@ -230,7 +230,7 @@ func fullHash(ctx context.Context, fullHashCandidates []fileInfoQuickHash, numWo
 	var fullWg sync.WaitGroup
 	for range numWorkers {
 		fullWg.Go(func() {
-			hasher := blake3.New(32, nil)
+			hasher := blake3.New()
 			buf := make([]byte, chunkSize)
 			for item := range fullWorkChan {
 				hash, err := scanner.HashFile(item.path, hasher, buf)
