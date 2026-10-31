@@ -247,14 +247,14 @@ func findDuplicatesCmd(ctx context.Context, c *cli.Command, cfg *config.FindConf
 		return fmt.Errorf("invalid --sort value %q: %w", cfg.Sort, err)
 	}
 
-	explicitFiles := c.Bool("files")
-	var directories, files []string
-	var err error
-	filesFrom := c.String("files-from")
 	filesFromSet := c.IsSet("files-from")
 	if c.Bool("null") && !filesFromSet {
 		return errors.New("--null requires --files-from")
 	}
+	explicitFiles := c.Bool("files")
+	var directories, files []string
+	var err error
+	filesFrom := c.String("files-from")
 	//nolint:gocritic
 	if filesFromSet {
 		if explicitFiles {

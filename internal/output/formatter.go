@@ -10,10 +10,11 @@
 package output
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/dr8co/doppel/internal/model"
@@ -130,65 +131,97 @@ func SortReport(report *model.DuplicateReport, sortBy string, reverse bool) erro
 	}
 
 	for i := range report.Groups {
-		sort.Strings(report.Groups[i].Files)
-	}
-
-	switch sortBy {
-	case defaultSortBy:
-		sort.SliceStable(report.Groups, func(i, j int) bool {
-			left, right := "", ""
-			if len(report.Groups[i].Files) > 0 {
-				left = report.Groups[i].Files[0]
-			}
-			if len(report.Groups[j].Files) > 0 {
-				right = report.Groups[j].Files[0]
-			}
-			if left == right {
-				return len(report.Groups[i].Files) < len(report.Groups[j].Files)
-			}
-			return left < right
-		})
-	case "size":
-		sort.SliceStable(report.Groups, func(i, j int) bool {
-			return report.Groups[i].Size < report.Groups[j].Size
-		})
-	case "wasted-space":
-		sort.SliceStable(report.Groups, func(i, j int) bool {
-			return report.Groups[i].WastedSpace < report.Groups[j].WastedSpace
-		})
-	case "count":
-		sort.SliceStable(report.Groups, func(i, j int) bool {
-			return report.Groups[i].Count < report.Groups[j].Count
-		})
-	default:
-		return fmt.Errorf("unsupported sort mode %q", sortBy)
+		slices.Sort(report.Groups[i].Files)
 	}
 
 	if reverse {
-		sort.SliceStable(report.Groups, func(i, j int) bool {
-			left, right := report.Groups[i], report.Groups[j]
-			if sortBy == defaultSortBy {
-				leftPath, rightPath := "", ""
-				if len(left.Files) > 0 {
-					leftPath = left.Files[0]
-				}
-				if len(right.Files) > 0 {
-					rightPath = right.Files[0]
-				}
-				if leftPath == rightPath {
-					return len(left.Files) > len(right.Files)
-				}
-				return leftPath > rightPath
-			}
-			if sortBy == "size" {
-				return left.Size > right.Size
-			}
-			if sortBy == "wasted-space" {
-				return left.WastedSpace > right.WastedSpace
-			}
-			return left.Count > right.Count
-		})
+		switch sortBy {
+		case defaultSortBy:
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByPaths(&b, &a)
+			})
+		case "size":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareBySize(&b, &a)
+			})
+		case "wasted-space":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByWastedSpace(&b, &a)
+			})
+		case "count":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByCount(&b, &a)
+			})
+		default:
+			return fmt.Errorf("unsupported sort mode %q", sortBy)
+		}
+	} else {
+		switch sortBy {
+		case defaultSortBy:
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByPaths(&a, &b)
+			})
+		case "size":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareBySize(&a, &b)
+			})
+		case "wasted-space":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByWastedSpace(&a, &b)
+			})
+		case "count":
+			slices.SortFunc(report.Groups, func(a, b model.DuplicateGroup) int {
+				return compareByCount(&a, &b)
+			})
+		default:
+			return fmt.Errorf("unsupported sort mode %q", sortBy)
+		}
 	}
+	recomputeGroupIDs(report)
 
 	return nil
+}
+
+func compareByPaths(a, b *model.DuplicateGroup) int {
+	// Both a.Files and b.Files are guaranteed to contain at least 2 items each
+	if n := strings.Compare(a.Files[0], b.Files[0]); n != 0 {
+		return n
+	}
+	return cmp.Compare(a.Count, b.Count)
+}
+
+func compareBySize(a, b *model.DuplicateGroup) int {
+	if n := cmp.Compare(a.Size, b.Size); n != 0 {
+		return n
+	}
+	if n := cmp.Compare(a.Count, b.Count); n != 0 {
+		return n
+	}
+	return cmp.Compare(a.WastedSpace, b.WastedSpace)
+}
+
+func compareByWastedSpace(a, b *model.DuplicateGroup) int {
+	if n := cmp.Compare(a.WastedSpace, b.WastedSpace); n != 0 {
+		return n
+	}
+	if n := cmp.Compare(a.Count, b.Count); n != 0 {
+		return n
+	}
+	return cmp.Compare(a.Size, b.Size)
+}
+
+func compareByCount(a, b *model.DuplicateGroup) int {
+	if n := cmp.Compare(a.Count, b.Count); n != 0 {
+		return n
+	}
+	if n := cmp.Compare(a.WastedSpace, b.WastedSpace); n != 0 {
+		return n
+	}
+	return cmp.Compare(a.Size, b.Size)
+}
+
+func recomputeGroupIDs(report *model.DuplicateReport) {
+	for n := range report.Groups {
+		report.Groups[n].ID = n + 1
+	}
 }
