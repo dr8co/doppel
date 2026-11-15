@@ -35,8 +35,8 @@ Directory scans walk each supplied root recursively, skip symlinks, group candid
 | Option | Default | Description |
 | --- | --- | --- |
 | `--exclude <patterns>` | None | Comma-separated glob patterns that exclude both files and directories. Each pattern is matched against an entry's basename and its full walked path. |
-| `--exclude-dirs <patterns>` | None | Comma-separated glob patterns for directory names or full paths. Alias: `--skip-dirs`. Matching directories are pruned from traversal. |
-| `--exclude-files <patterns>` | None | Comma-separated glob patterns for file names or full paths. Alias: `--skip-files`. |
+| `--exclude-dirs <patterns>` | None | Comma-separated glob patterns for directory names or full paths. Matching directories are pruned from traversal. |
+| `--exclude-files <patterns>` | None | Comma-separated glob patterns for file names or full paths. |
 | `--min-size <size>` | No minimum | Ignore files smaller than the given size. |
 | `--max-size <size>` | No maximum | Ignore files larger than the given size. |
 | `--show-filters` | Off | Display active filters and exit without scanning a directory tree. This does not display filters in explicit-file mode. |
