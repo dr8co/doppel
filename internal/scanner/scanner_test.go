@@ -617,31 +617,37 @@ func TestRemoveSubdirectories_MultipleSubdirectories(t *testing.T) {
 
 }
 
+// isSubdirectoryC is a wrapper around isSubdirectory that cleans the paths before checking,
+// since isSubdirectory expects clean paths. This is useful for testing with arbitrary input.
+func isSubdirectoryC(child, parent string) bool {
+	return isSubdirectory(filepath.Clean(child), filepath.Clean(parent))
+}
+
 // TestIsSubdirectory_BasicCases verifies basic scenarios for the isSubdirectory function,
 // ensuring correct subdirectory checks.
 func TestIsSubdirectory_BasicCases(t *testing.T) {
 	// child is direct subdirectory of parent
-	if !isSubdirectory("/foo/bar", "/foo") {
+	if !isSubdirectoryC("/foo/bar", "/foo") {
 		t.Errorf("Expected /foo/bar to be subdirectory of /foo")
 	}
 
 	// child is nested subdirectory of parent
-	if !isSubdirectory("/foo/bar/baz", "/foo") {
+	if !isSubdirectoryC("/foo/bar/baz", "/foo") {
 		t.Errorf("Expected /foo/bar/baz to be subdirectory of /foo")
 	}
 
 	// the child is not a subdirectory of the parent
-	if isSubdirectory("/foo", "/foo/bar") {
+	if isSubdirectoryC("/foo", "/foo/bar") {
 		t.Errorf("Did not expect /foo to be subdirectory of /foo/bar")
 	}
 
 	// child and parent are the same
-	if isSubdirectory("/foo/bar", "/foo/bar") {
+	if isSubdirectoryC("/foo/bar", "/foo/bar") {
 		t.Errorf("Did not expect /foo/bar to be subdirectory of itself")
 	}
 
 	// child is not a subdirectory, just a prefix
-	if isSubdirectory("/foobar", "/foo") {
+	if isSubdirectoryC("/foobar", "/foo") {
 		t.Errorf("Did not expect /foobar to be subdirectory of /foo")
 	}
 }
@@ -649,17 +655,17 @@ func TestIsSubdirectory_BasicCases(t *testing.T) {
 // TestIsSubdirectory_WithTrailingSlashes verifies isSubdirectory correctly handles paths with trailing slashes.
 func TestIsSubdirectory_WithTrailingSlashes(t *testing.T) {
 	// parent with trailing slash
-	if !isSubdirectory("/foo/bar", "/foo/") {
+	if !isSubdirectoryC("/foo/bar", "/foo/") {
 		t.Errorf("Expected /foo/bar to be subdirectory of /foo/")
 	}
 
 	// child with trailing slash
-	if !isSubdirectory("/foo/bar/", "/foo") {
+	if !isSubdirectoryC("/foo/bar/", "/foo") {
 		t.Errorf("Expected /foo/bar/ to be subdirectory of /foo")
 	}
 
 	// both with trailing slashes
-	if !isSubdirectory("/foo/bar/", "/foo/") {
+	if !isSubdirectoryC("/foo/bar/", "/foo/") {
 		t.Errorf("Expected /foo/bar/ to be subdirectory of /foo/")
 	}
 }
@@ -668,17 +674,17 @@ func TestIsSubdirectory_WithTrailingSlashes(t *testing.T) {
 // covering subdirectory, non-subdirectory, and equality cases.
 func TestIsSubdirectory_RelativePaths(t *testing.T) {
 	// relative child and parent
-	if !isSubdirectory("foo/bar", "foo") {
+	if !isSubdirectoryC("foo/bar", "foo") {
 		t.Errorf("Expected foo/bar to be subdirectory of foo")
 	}
 
 	// relative, not a subdirectory
-	if isSubdirectory("foo", "foo/bar") {
+	if isSubdirectoryC("foo", "foo/bar") {
 		t.Errorf("Did not expect foo to be subdirectory of foo/bar")
 	}
 
 	// relative, same path
-	if isSubdirectory("foo/bar", "foo/bar") {
+	if isSubdirectoryC("foo/bar", "foo/bar") {
 		t.Errorf("Did not expect foo/bar to be subdirectory of itself")
 	}
 }
@@ -687,16 +693,16 @@ func TestIsSubdirectory_RelativePaths(t *testing.T) {
 // and ".." and ensures accurate subdirectory checks.
 func TestIsSubdirectory_DotAndDotDot(t *testing.T) {
 	// "." and ".." should be handled correctly
-	if isSubdirectory(".", ".") {
+	if isSubdirectoryC(".", ".") {
 		t.Errorf("Did not expect . to be subdirectory of itself")
 	}
 
-	if isSubdirectory("..", ".") {
+	if isSubdirectoryC("..", ".") {
 		t.Errorf("Did not expect .. to be subdirectory of .")
 	}
 
 	// "foo/../bar" is not a subdirectory of "foo"
-	if isSubdirectory("foo/../bar", "foo") {
+	if isSubdirectoryC("foo/../bar", "foo") {
 		t.Errorf("Did not expect foo/../bar to be subdirectory of foo")
 	}
 }
@@ -711,15 +717,15 @@ func TestIsSubdirectory_WindowsPaths(t *testing.T) {
 	}
 
 	// Windows-style paths
-	if !isSubdirectory(`C:\foo\bar`, `C:\foo`) {
+	if !isSubdirectoryC(`C:\foo\bar`, `C:\foo`) {
 		t.Errorf("Expected C:\\foo\\bar to be subdirectory of C:\\foo")
 	}
 
-	if isSubdirectory(`C:\foo`, `C:\foo\bar`) {
+	if isSubdirectoryC(`C:\foo`, `C:\foo\bar`) {
 		t.Errorf("Did not expect C:\\foo to be subdirectory of C:\\foo\\bar")
 	}
 
-	if isSubdirectory(`C:\foo`, `C:\foo`) {
+	if isSubdirectoryC(`C:\foo`, `C:\foo`) {
 		t.Errorf("Did not expect C:\\foo to be subdirectory of itself")
 	}
 }
@@ -727,88 +733,88 @@ func TestIsSubdirectory_WindowsPaths(t *testing.T) {
 // TestIsSubdirectory_UnicodeAndSpecialChars verifies isSubdirectory correctly handles paths with Unicode and special characters.
 func TestIsSubdirectory_UnicodeAndSpecialChars(t *testing.T) {
 	// Unicode and special characters
-	if !isSubdirectory("/föö/bär", "/föö") {
+	if !isSubdirectoryC("/föö/bär", "/föö") {
 		t.Errorf("Expected /föö/bär to be subdirectory of /föö")
 	}
 
-	if isSubdirectory("/föö", "/föö/bär") {
+	if isSubdirectoryC("/föö", "/föö/bär") {
 		t.Errorf("Did not expect /föö to be subdirectory of /föö/bär")
 	}
 }
 
 // TestIsSubdirectory_EmptyStrings verifies isSubdirectory behavior with empty string inputs and ensures proper edge case handling.
 func TestIsSubdirectory_EmptyStrings(t *testing.T) {
-	if isSubdirectory("", "") {
+	if isSubdirectoryC("", "") {
 		t.Errorf("Did not expect empty string to be subdirectory of itself")
 	}
 
-	if isSubdirectory("foo", "") {
+	if isSubdirectoryC("foo", "") {
 		t.Errorf("Did not expect foo to be subdirectory of empty string")
 	}
 
-	if isSubdirectory("", "foo") {
+	if isSubdirectoryC("", "foo") {
 		t.Errorf("Did not expect empty string to be subdirectory of foo")
 	}
 
 	fooWithSeparator := string(filepath.Separator) + "foo"
-	if isSubdirectory(fooWithSeparator, "") {
+	if isSubdirectoryC(fooWithSeparator, "") {
 		t.Errorf("Did not expect %s to be subdirectory of empty string", fooWithSeparator)
 	}
-	if isSubdirectory("", fooWithSeparator) {
+	if isSubdirectoryC("", fooWithSeparator) {
 		t.Errorf("Did not expect an empty string to be subdirectory of %s", fooWithSeparator)
 	}
 
-	if isSubdirectory("", ".foo") {
+	if isSubdirectoryC("", ".foo") {
 		t.Errorf("Did not expect an empty string to be subdirectory of .foo")
 	}
-	if isSubdirectory(".foo", "") {
+	if isSubdirectoryC(".foo", "") {
 		t.Errorf("Did not expect .foo to be subdirectory of an empty string")
 	}
 }
 
 // TestIsSubdirectory_CommonPrefix verifies the behavior of isSubdirectory with paths having common prefixes or edge cases.
 func TestIsSubdirectory_CommonPrefix(t *testing.T) {
-	if isSubdirectory("foobar", "foobars") {
+	if isSubdirectoryC("foobar", "foobars") {
 		t.Errorf("Did not expect /foobar to be subdirectory of /foobars")
 	}
 
-	if isSubdirectory("foobars", "foobar") {
+	if isSubdirectoryC("foobars", "foobar") {
 		t.Errorf("Did not expect /foobars to be subdirectory of /foobar")
 	}
 
 	// similar names with separators
-	if isSubdirectory("foo/bar", "foo/bars") {
+	if isSubdirectoryC("foo/bar", "foo/bars") {
 		t.Errorf("Did not expect foo/bar to be subdirectory of foo/bars")
 	}
 
-	if isSubdirectory("foo/bars", "foo/bar") {
+	if isSubdirectoryC("foo/bars", "foo/bar") {
 		t.Errorf("Did not expect foo/bars to be subdirectory of foo/bar")
 	}
 
 	// parent is a prefix of child, but not a directory boundary
-	if isSubdirectory("foo/barbaz", "foo/bar") {
+	if isSubdirectoryC("foo/barbaz", "foo/bar") {
 		t.Errorf("Did not expect foo/barbaz to be subdirectory of foo/bar")
 	}
 
 	// child is a prefix of parent, but not a directory boundary
-	if isSubdirectory("foo/bar", "foo/barbaz") {
+	if isSubdirectoryC("foo/bar", "foo/barbaz") {
 		t.Errorf("Did not expect foo/bar to be subdirectory of foo/barbaz")
 	}
 
 	// Edge case: parent is root
-	if !isSubdirectory("/foo", "/") {
+	if !isSubdirectoryC("/foo", "/") {
 		t.Errorf("Expected /foo to be subdirectory of /")
 	}
-	if isSubdirectory("/", "/") {
+	if isSubdirectoryC("/", "/") {
 		t.Errorf("Did not expect / to be subdirectory of itself")
 	}
 
 	// Windows drive letters (if running on Windows)
 	if os.PathSeparator == '\\' {
-		if isSubdirectory(`C:\foobar`, `C:\foobars`) {
+		if isSubdirectoryC(`C:\foobar`, `C:\foobars`) {
 			t.Errorf("Did not expect C:\\foobar to be subdirectory of C:\\foobars")
 		}
-		if isSubdirectory(`C:\foobars`, `C:\foobar`) {
+		if isSubdirectoryC(`C:\foobars`, `C:\foobar`) {
 			t.Errorf("Did not expect C:\\foobars to be subdirectory of C:\\foobar")
 		}
 	}
