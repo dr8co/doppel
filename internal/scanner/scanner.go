@@ -20,7 +20,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/urfave/cli/v3"
@@ -359,15 +359,34 @@ func processFiles(files []string) ([]string, error) {
 	return absFiles, nil
 }
 
+// compare orders paths so the separator sorts before every other byte,
+// which keeps all descendants of a directory contiguous after it.
+func compare(a, b string) int {
+	n := min(len(a), len(b))
+	for i := range n {
+		if a[i] != b[i] {
+			switch {
+			case a[i] == os.PathSeparator:
+				return -1
+			case b[i] == os.PathSeparator:
+				return 1
+			default:
+				return int(a[i]) - int(b[i])
+			}
+		}
+	}
+	return len(a) - len(b)
+}
+
 // removeSubdirectories removes paths that are subdirectories of other paths.
 // The paths are expected to be absolute.
 func removeSubdirectories(dirs []string) []string {
-	if len(dirs) <= 1 {
+	if len(dirs) < 2 {
 		return dirs
 	}
 
 	// Sort paths lexicographically - this ensures parents come before their children
-	sort.Strings(dirs)
+	slices.SortFunc(dirs, compare)
 
 	result := make([]string, 0, len(dirs))
 	result = append(result, dirs[0])
@@ -381,16 +400,12 @@ func removeSubdirectories(dirs []string) []string {
 }
 
 // isSubdirectory checks if child is a subdirectory of parent
-// This function assumes both paths are absolute.
+// This function assumes both paths are absolute, and [filepath.Clean] has been called on them.
 func isSubdirectory(child, parent string) bool {
 	// Empty paths are not valid
 	if child == "" || parent == "" {
 		return false
 	}
-
-	// Clean both paths for a consistent comparison
-	child = filepath.Clean(child)
-	parent = filepath.Clean(parent)
 
 	if len(parent) >= len(child) {
 		return false
@@ -401,8 +416,8 @@ func isSubdirectory(child, parent string) bool {
 	}
 
 	// Special case: parent is root
-	if parent == string(filepath.Separator) {
-		return child[0] == filepath.Separator
+	if parent[len(parent)-1] == filepath.Separator {
+		return child[len(parent)-1] == filepath.Separator
 	}
 
 	return child[len(parent)] == filepath.Separator
