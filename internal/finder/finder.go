@@ -21,8 +21,8 @@ import (
 	"time"
 
 	"github.com/briandowns/spinner"
-	"github.com/zeebo/xxh3"
 	"github.com/zeebo/blake3"
+	"github.com/zeebo/xxh3"
 
 	"github.com/dr8co/doppel/internal/logger"
 	"github.com/dr8co/doppel/internal/model"
