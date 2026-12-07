@@ -51,7 +51,14 @@ func GroupFilesBySizeWithOptions(ctx context.Context,
 ) (map[int64][]FileInfo, error,
 ) {
 	sizeGroups := make(map[int64][]FileInfo, len(directories))
-	seenFiles := make([]os.FileInfo, 0)
+	var (
+		seen     map[fileID]struct{}     // O(1) path (Unix)
+		fallback map[int64][]os.FileInfo // per-size-group scan (other platforms)
+	)
+	if options.IgnoreHardlinks {
+		seen = make(map[fileID]struct{})
+	}
+
 	for _, dir := range directories {
 		err := filepath.WalkDir(dir, func(path string, dirEnt fs.DirEntry, err error) error {
 			if err != nil {
@@ -112,13 +119,29 @@ func GroupFilesBySizeWithOptions(ctx context.Context,
 					stats.SkippedFiles++
 					return nil
 				}
-				if options.IgnoreHardlinks && sameFile(seenFiles, info) {
-					stats.SkippedFiles++
-					return nil
+
+				if options.IgnoreHardlinks {
+					if id, linked, ok := hardLinkKey(info); ok {
+						if linked {
+							if _, dup := seen[id]; dup {
+								stats.SkippedFiles++
+								return nil
+							}
+							seen[id] = struct{}{}
+						}
+					} else {
+						if fallback == nil {
+							fallback = make(map[int64][]os.FileInfo)
+						}
+						if sameFileIn(fallback[size], info) {
+							stats.SkippedFiles++
+							return nil
+						}
+						fallback[size] = append(fallback[size], info)
+					}
 				}
 
 				sizeGroups[size] = append(sizeGroups[size], FileInfo{Path: path, Size: size})
-				seenFiles = append(seenFiles, info)
 				stats.TotalFiles++
 			}
 			return nil
@@ -154,7 +177,13 @@ func GroupFilesBySizeFromFiles(files []string, stats *model.Stats) (map[int64][]
 // GroupFilesBySizeFromFilesWithOptions groups explicit files with filesystem identity options.
 func GroupFilesBySizeFromFilesWithOptions(files []string, stats *model.Stats, options ScanOptions) (map[int64][]FileInfo, error) {
 	sizeGroups := make(map[int64][]FileInfo, len(files))
-	seenFiles := make([]os.FileInfo, 0, len(files))
+	var (
+		seen     map[fileID]struct{}
+		fallback map[int64][]os.FileInfo
+	)
+	if options.IgnoreHardlinks {
+		seen = make(map[fileID]struct{})
+	}
 	for _, file := range files {
 		info, err := os.Lstat(file)
 		if err != nil {
@@ -166,21 +195,36 @@ func GroupFilesBySizeFromFilesWithOptions(files []string, stats *model.Stats, op
 		if !info.Mode().IsRegular() {
 			return nil, fmt.Errorf("not a regular file: %s", file)
 		}
-		if options.IgnoreHardlinks && sameFile(seenFiles, info) {
-			stats.SkippedFiles++
-			continue
-		}
-
 		size := info.Size()
+
+		if options.IgnoreHardlinks {
+			if id, linked, ok := hardLinkKey(info); ok {
+				if linked {
+					if _, dup := seen[id]; dup {
+						stats.SkippedFiles++
+						continue
+					}
+					seen[id] = struct{}{}
+				}
+			} else {
+				if fallback == nil {
+					fallback = make(map[int64][]os.FileInfo)
+				}
+				if sameFileIn(fallback[size], info) {
+					stats.SkippedFiles++
+					continue
+				}
+				fallback[size] = append(fallback[size], info)
+			}
+		}
 		sizeGroups[size] = append(sizeGroups[size], FileInfo{Path: file, Size: size})
-		seenFiles = append(seenFiles, info)
 		stats.TotalFiles++
 	}
 
 	return sizeGroups, nil
 }
 
-func sameFile(files []os.FileInfo, candidate os.FileInfo) bool {
+func sameFileIn(files []os.FileInfo, candidate os.FileInfo) bool {
 	for _, file := range files {
 		if os.SameFile(file, candidate) {
 			return true
