@@ -596,9 +596,15 @@ func TestRemoveSubdirectories_MultipleSubdirectories(t *testing.T) {
 		"/home/username", // prefix collision with /home/user
 		"/usr/local",
 		"/tmp/subdir",
+		"/a",
+		"/a-b",
+		"/a/b",
+		"/a/b/c",
 	}
 
 	expected := []string{
+		"/a",
+		"/a-b",
 		"/foo",
 		"/foo", // removeSubdirectories doesn't deduplicate
 		"/home/user",
