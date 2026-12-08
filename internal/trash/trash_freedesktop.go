@@ -12,6 +12,7 @@ package trash
 //	$trash/directorysizes          optional cache of trashed directory sizes
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -33,7 +34,7 @@ const (
 
 type freedesktop struct{}
 
-func (freedesktop) move(abs string, fi fs.FileInfo) error {
+func (freedesktop) move(_ context.Context, abs string, fi fs.FileInfo) error {
 	// Resolve symlinks in the parent directory only. The last component must
 	// stay as is so that a symlink is trashed itself, not its target.
 	parent, err := filepath.EvalSymlinks(filepath.Dir(abs))

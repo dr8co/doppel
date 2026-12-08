@@ -3,6 +3,7 @@
 package trash
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"net/url"
@@ -10,9 +11,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
-const trashSupported bool = true
+const (
+	trashSupported bool = true
+	timeout             = 2 * time.Second
+)
 
 // tools lists the supported helpers in order of priority.
 var tools = []struct {
@@ -53,10 +58,13 @@ type execBackend struct {
 	args func(abs string) []string
 }
 
-func (b execBackend) move(abs string, _ fs.FileInfo) error {
+func (b execBackend) move(ctx context.Context, abs string, _ fs.FileInfo) error {
 	name := filepath.Base(b.exe)
+	ctx2, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
 	//nolint:gosec
-	out, err := exec.Command(b.exe, b.args(abs)...).CombinedOutput()
+	out, err := exec.CommandContext(ctx2, b.exe, b.args(abs)...).CombinedOutput()
 	if err != nil {
 		if msg := strings.TrimSpace(string(out)); msg != "" {
 			return fmt.Errorf("%s: %w: %s", name, err, msg)

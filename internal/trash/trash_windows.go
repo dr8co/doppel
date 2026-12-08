@@ -197,6 +197,7 @@ done:
 import "C"
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"syscall"
@@ -209,7 +210,7 @@ func newBackend() backend { return windowsBackend{} }
 
 type windowsBackend struct{}
 
-func (windowsBackend) move(abs string, _ fs.FileInfo) error {
+func (windowsBackend) move(_ context.Context, abs string, _ fs.FileInfo) error {
 	// A Go-allocated UTF-16 buffer holding no Go pointers may be handed to C
 	// for the duration of the call; C neither keeps nor frees it.
 	wpath, err := syscall.UTF16FromString(abs)
@@ -240,4 +241,6 @@ func hresultError(hr int32) error {
 
 type hresult uint32
 
-func (h hresult) Error() string { return fmt.Sprintf("recycle bin operation failed: HRESULT 0x%08X", uint32(h)) }
+func (h hresult) Error() string {
+	return fmt.Sprintf("recycle bin operation failed: HRESULT 0x%08X", uint32(h))
+}

@@ -21,6 +21,7 @@
 package trash
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -43,13 +44,13 @@ type Trash interface {
 	// Errors are *fs.PathError values with Op "trash"; use errors.Is with
 	// fs.ErrNotExist, fs.ErrPermission, ErrNotTrashable or
 	// errors.ErrUnsupported to classify them.
-	Move(path string) error
+	Move(ctx context.Context, path string) error
 }
 
 // backend is the platform-specific part. abs is a cleaned absolute path and
 // fi is the result of os.Lstat(abs).
 type backend interface {
-	move(abs string, fi fs.FileInfo) error
+	move(ctx context.Context, abs string, fi fs.FileInfo) error
 }
 
 type trasher struct{ b backend }
@@ -61,15 +62,15 @@ func New() Trash { return trasher{newBackend()} }
 var defaultTrash = sync.OnceValue(New)
 
 // Move moves path to the trash using a lazily created default Trash.
-func Move(path string) error { return defaultTrash().Move(path) }
+func Move(ctx context.Context, path string) error { return defaultTrash().Move(ctx, path) }
 
-func (t trasher) Move(path string) error {
+func (t trasher) Move(ctx context.Context, path string) error {
 	abs, fi, err := resolve(path)
 	if err != nil {
 		//nolint:goconst
 		return &fs.PathError{Op: "trash", Path: path, Err: err}
 	}
-	if err := t.b.move(abs, fi); err != nil {
+	if err := t.b.move(ctx, abs, fi); err != nil {
 		return &fs.PathError{Op: "trash", Path: path, Err: err}
 	}
 	return nil
@@ -107,4 +108,4 @@ type unsupported struct{}
 
 //
 //nolint:unused
-func (unsupported) move(string, fs.FileInfo) error { return errors.ErrUnsupported }
+func (unsupported) move(context.Context, string, fs.FileInfo) error { return errors.ErrUnsupported }

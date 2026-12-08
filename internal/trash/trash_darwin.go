@@ -60,6 +60,7 @@ static bool trash_item(const char *path, bool is_dir, trash_error *out) {
 import "C"
 
 import (
+	"context"
 	"io/fs"
 	"strconv"
 	"syscall"
@@ -72,7 +73,7 @@ func newBackend() backend { return darwinBackend{} }
 
 type darwinBackend struct{}
 
-func (darwinBackend) move(abs string, fi fs.FileInfo) error {
+func (darwinBackend) move(_ context.Context, abs string, fi fs.FileInfo) error {
 	cpath := C.CString(abs)
 	defer C.free(unsafe.Pointer(cpath))
 
