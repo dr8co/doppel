@@ -171,7 +171,7 @@ func cleanDuplicatesCmd(ctx context.Context, c *cli.Command, loaded *config.Conf
 		}
 	}
 
-	results := clean.Apply(targets, cleanCfg.Mode, dryRun)
+	results := clean.Apply(ctx, targets, cleanCfg.Mode, dryRun)
 	failed := 0
 	for _, result := range results {
 		if result.Err != nil {

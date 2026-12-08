@@ -2,6 +2,7 @@
 package clean
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -25,7 +26,7 @@ type Result struct {
 
 // Apply applies mode to each target and returns one result per target. When
 // dryRun is true, targets are reported without being changed.
-func Apply(targets []Target, mode string, dryRun bool) []Result {
+func Apply(ctx context.Context, targets []Target, mode string, dryRun bool) []Result {
 	results := make([]Result, 0, len(targets))
 	for _, target := range targets {
 		result := Result{Target: target, Mode: mode, DryRun: dryRun}
@@ -33,13 +34,13 @@ func Apply(targets []Target, mode string, dryRun bool) []Result {
 			results = append(results, result)
 			continue
 		}
-		result.Err = applyTarget(target, mode)
+		result.Err = applyTarget(ctx, target, mode)
 		results = append(results, result)
 	}
 	return results
 }
 
-func applyTarget(target Target, mode string) error {
+func applyTarget(ctx context.Context, target Target, mode string) error {
 	keeperInfo, err := os.Lstat(target.Keeper.Path)
 	if err != nil {
 		return fmt.Errorf("stat keeper %s: %w", target.Keeper.Path, err)
@@ -59,7 +60,7 @@ func applyTarget(target Target, mode string) error {
 	case ModeDelete:
 		return os.Remove(target.Remove.Path)
 	case ModeTrash:
-		return trash.Move(target.Remove.Path)
+		return trash.Move(ctx, target.Remove.Path)
 	case ModeReplaceWithHardlink:
 		return replaceWithHardlink(target.Keeper.Path, target.Remove.Path)
 	default:
