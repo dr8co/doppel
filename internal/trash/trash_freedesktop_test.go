@@ -3,6 +3,7 @@
 package trash
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"strings"
 	"testing"
 )
+
+var ctx = context.Background()
 
 // fdTrash returns a Trash forced onto the freedesktop backend, a scratch
 // directory to create files in, and the home trash directory in use.
@@ -45,7 +48,7 @@ func TestFileAndMetadata(t *testing.T) {
 	p := filepath.Join(work, "hello world#1.txt")
 	write(t, p, "data")
 
-	if err := tr.Move(p); err != nil {
+	if err := tr.Move(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Lstat(p); !errors.Is(err, fs.ErrNotExist) {
@@ -73,7 +76,7 @@ func TestNameCollision(t *testing.T) {
 	p := filepath.Join(work, "dup")
 	for i, content := range []string{"one", "two", "three"} {
 		write(t, p, content)
-		if err := tr.Move(p); err != nil {
+		if err := tr.Move(ctx, p); err != nil {
 			t.Fatalf("move %d: %v", i, err)
 		}
 	}
@@ -94,7 +97,7 @@ func TestDirectoryAndSizeCache(t *testing.T) {
 			t.Fatal(err)
 		}
 		write(t, filepath.Join(d, "f"), strings.Repeat("x", 10000))
-		if err := tr.Move(d); err != nil {
+		if err := tr.Move(ctx, d); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -125,7 +128,7 @@ func TestSymlinkIsTrashedNotTarget(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := tr.Move(link); err != nil {
+	if err := tr.Move(ctx, link); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(target); err != nil {
@@ -139,25 +142,25 @@ func TestSymlinkIsTrashedNotTarget(t *testing.T) {
 func TestErrors(t *testing.T) {
 	tr, work, trash := fdTrash(t)
 
-	if err := tr.Move(filepath.Join(work, "missing")); !errors.Is(err, fs.ErrNotExist) {
+	if err := tr.Move(ctx, filepath.Join(work, "missing")); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("missing file: got %v", err)
 	}
-	if err := tr.Move(""); !errors.Is(err, fs.ErrInvalid) {
+	if err := tr.Move(ctx, ""); !errors.Is(err, fs.ErrInvalid) {
 		t.Errorf("empty path: got %v", err)
 	}
-	if err := tr.Move("/"); !errors.Is(err, ErrNotTrashable) {
+	if err := tr.Move(ctx, "/"); !errors.Is(err, ErrNotTrashable) {
 		t.Errorf("root: got %v", err)
 	}
 
 	// The trash must never be moved into itself.
 	write(t, filepath.Join(work, "x"), "x")
-	if err := tr.Move(filepath.Join(work, "x")); err != nil {
+	if err := tr.Move(ctx, filepath.Join(work, "x")); err != nil {
 		t.Fatal(err)
 	}
-	if err := tr.Move(trash); !errors.Is(err, ErrNotTrashable) {
+	if err := tr.Move(ctx, trash); !errors.Is(err, ErrNotTrashable) {
 		t.Errorf("trashing the trash: got %v", err)
 	}
-	if err := tr.Move(filepath.Join(trash, "files", "x")); !errors.Is(err, ErrNotTrashable) {
+	if err := tr.Move(ctx, filepath.Join(trash, "files", "x")); !errors.Is(err, ErrNotTrashable) {
 		t.Errorf("trashing inside the trash: got %v", err)
 	}
 }

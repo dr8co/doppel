@@ -1,12 +1,15 @@
 package clean
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/dr8co/doppel/internal/model"
 )
+
+var ctx = context.Background()
 
 func TestApplyDeleteAndDryRun(t *testing.T) {
 	dir := t.TempDir()
@@ -22,7 +25,7 @@ func TestApplyDeleteAndDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results := Apply(targets, ModeDelete, true)
+	results := Apply(ctx, targets, ModeDelete, true)
 	if results[0].Err != nil {
 		t.Fatal(results[0].Err)
 	}
@@ -30,7 +33,7 @@ func TestApplyDeleteAndDryRun(t *testing.T) {
 		t.Fatalf("dry-run removed target: %v", err)
 	}
 
-	results = Apply(targets, ModeDelete, false)
+	results = Apply(ctx, targets, ModeDelete, false)
 	if results[0].Err != nil {
 		t.Fatal(results[0].Err)
 	}
@@ -57,7 +60,7 @@ func TestApplySkipsSameInode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	results := Apply([]Target{{Keeper: File{Path: keeperPath, Info: keeper}, Remove: File{Path: aliasPath, Info: alias}}}, ModeDelete, false)
+	results := Apply(ctx, []Target{{Keeper: File{Path: keeperPath, Info: keeper}, Remove: File{Path: aliasPath, Info: alias}}}, ModeDelete, false)
 	if results[0].Err != nil {
 		t.Fatal(results[0].Err)
 	}
@@ -84,7 +87,7 @@ func TestApplyReplaceWithHardlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	results := Apply([]Target{{Keeper: File{Path: keeperPath, Info: keeper}, Remove: File{Path: removePath, Info: remove}}}, ModeReplaceWithHardlink, false)
+	results := Apply(ctx, []Target{{Keeper: File{Path: keeperPath, Info: keeper}, Remove: File{Path: removePath, Info: remove}}}, ModeReplaceWithHardlink, false)
 	if results[0].Err != nil {
 		t.Fatalf("hardlink replacement failed: %v", results[0].Err)
 	}

@@ -43,7 +43,7 @@ func TestToolPriority(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := New().Move(p); err != nil {
+	if err := New().Move(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	if got := readArgs(t, bin, "gio"); len(got) != 2 || got[0] != "trash" || got[1] != p {
@@ -55,7 +55,7 @@ func TestToolPriority(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := New().Move(p); err != nil {
+	if err := New().Move(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	got := readArgs(t, bin, "kioclient")
@@ -68,7 +68,7 @@ func TestToolPriority(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := New().Move(p); err != nil {
+	if err := New().Move(ctx, p); err != nil {
 		t.Fatal(err)
 	}
 	readArgs(t, bin, "kioclient5")
@@ -99,7 +99,7 @@ func TestToolFailureIsReported(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	err := New().Move(p)
+	err := New().Move(ctx, p)
 	if err == nil || !strings.Contains(err.Error(), "no trash here") {
 		t.Errorf("got %v", err)
 	}
