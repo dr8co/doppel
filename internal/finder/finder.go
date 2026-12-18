@@ -22,7 +22,6 @@ import (
 
 	"github.com/briandowns/spinner"
 	"github.com/zeebo/blake3"
-	"github.com/zeebo/xxh3"
 
 	"github.com/dr8co/doppel/internal/logger"
 	"github.com/dr8co/doppel/internal/model"
@@ -30,8 +29,7 @@ import (
 )
 
 const (
-	chunkSize     = 64 * 1024 // 64 KB for hashing
-	quickHashSize = 8 * 1024  // 8 KB for quick hash
+	chunkSize = 64 * 1024 // 64 KB for hashing
 )
 
 // fileInfoQuickHash is a helper struct for quick hashing.
@@ -73,46 +71,81 @@ func FindDuplicatesByHashWithOutput(ctx context.Context, sizeGroups map[int64][]
 	_ = sp.Color("fgHiBlue", "bold")
 	sp.Start()
 
-	// Stage 1: Quick hashing
+	// Stage 1: Hashing the leading bytes
 	var now time.Time
 	if verbose {
-		_, _ = fmt.Fprintln(progressOut, "Stage 1: Quick hashing...")
+		_, _ = fmt.Fprintln(progressOut, "Stage 1: Hashing the leading bytes...")
 		now = time.Now()
 	}
 
-	quickHashGroups := quickHash(ctx, candidateFiles, numWorkers, stats)
+	leadingGroups := hashLeading(ctx, candidateFiles, numWorkers, stats)
 	sp.Stop()
 
 	if verbose {
 		elapsed := time.Since(now).Round(time.Millisecond).String()
-		_, _ = fmt.Fprintf(progressOut, "Quick hashing took %s.\n\n", elapsed)
+		_, _ = fmt.Fprintf(progressOut, "Hashing the leading bytes took %s.\n\n", elapsed)
 	}
 
-	// Stage 2: Full hashing only for files with matching quick hashes
-	fullHashCandidates := make([]fileInfoQuickHash, 0, len(candidateFiles))
-	for _, files := range quickHashGroups {
+	// Eliminate
+	trailingCandidates := make([]fileInfoQuickHash, 0, len(candidateFiles))
+	for _, files := range leadingGroups {
+		if len(files) > 1 {
+			trailingCandidates = append(trailingCandidates, files...)
+		}
+	}
+
+	// If no candidates for the next stage, return early
+	if len(trailingCandidates) < 2 {
+		return &model.DuplicateReport{ScanDate: time.Now(), Stats: stats, Groups: nil}, nil
+	}
+
+	trailingCandidates = slices.Clip(trailingCandidates)
+
+	sp2 := spinner.New(spinner.CharSets[57], 100*time.Millisecond, spinner.WithSuffix(" hang on..."), spinner.WithWriter(progressOut))
+	_ = sp2.Color("fgHiBlue", "bold")
+	sp2.Start()
+
+	// Stage 2: Hashing the trailing bytes
+	if verbose {
+		_, _ = fmt.Fprintf(progressOut, "Stage 2: Hashing the trailing bytes of %d files...\n", len(trailingCandidates))
+		now = time.Now()
+	}
+
+	trailingGroups := hashTrailing(ctx, trailingCandidates, numWorkers, stats)
+	sp2.Stop()
+
+	if verbose {
+		elapsed := time.Since(now).Round(time.Millisecond).String()
+		_, _ = fmt.Fprintf(progressOut, "Hashing the trailing bytes took %s.\n\n", elapsed)
+	}
+
+	// Eliminate
+	fullHashCandidates := make([]fileInfoQuickHash, 0, len(trailingCandidates))
+	for _, files := range trailingGroups {
 		if len(files) > 1 {
 			fullHashCandidates = append(fullHashCandidates, files...)
 		}
 	}
 
-	// If no candidates for full hashing, return early
+	// If no candidates for the next stage, return early
 	if len(fullHashCandidates) < 2 {
 		return &model.DuplicateReport{ScanDate: time.Now(), Stats: stats, Groups: nil}, nil
 	}
 
 	fullHashCandidates = slices.Clip(fullHashCandidates)
 
+	sp3 := spinner.New(spinner.CharSets[69], 100*time.Millisecond, spinner.WithSuffix(" almost there..."), spinner.WithWriter(progressOut))
+	_ = sp3.Color("fgHiBlue", "bold")
+	sp3.Start()
+
+	// Stage 3: Hashing the full file
 	if verbose {
-		_, _ = fmt.Fprintf(progressOut, "Stage 2: Full hashing %d files with potential duplicates...\n", len(fullHashCandidates))
+		_, _ = fmt.Fprintf(progressOut, "Stage 3: Full hashing %d files with potential duplicates...\n", len(fullHashCandidates))
 		now = time.Now()
 	}
 
-	sp2 := spinner.New(spinner.CharSets[69], 100*time.Millisecond, spinner.WithSuffix(" almost there..."), spinner.WithWriter(progressOut))
-	_ = sp2.Color("fgHiBlue", "bold")
-	sp2.Start()
 	hashGroups := fullHash(ctx, fullHashCandidates, numWorkers, stats)
-	sp2.Stop()
+	sp3.Stop()
 
 	if verbose {
 		elapsed := time.Since(now).Round(time.Millisecond).String()
@@ -153,8 +186,7 @@ func FindDuplicatesByHashWithOutput(ctx context.Context, sizeGroups map[int64][]
 	return &model.DuplicateReport{ScanDate: time.Now(), Stats: stats, TotalWastedSpace: totalWasted, Groups: slices.Clip(groups)}, nil
 }
 
-// quickHash performs quick hashing for a list of files using multiple workers and groups files by their quick hashes.
-func quickHash(ctx context.Context, candidateFiles []scanner.FileInfo, numWorkers int, stats *model.Stats) map[uint64][]fileInfoQuickHash {
+func hashLeading(ctx context.Context, candidateFiles []scanner.FileInfo, numWorkers int, stats *model.Stats) map[uint64][]fileInfoQuickHash {
 	if len(candidateFiles) < 2 {
 		return map[uint64][]fileInfoQuickHash{}
 	}
@@ -170,12 +202,11 @@ func quickHash(ctx context.Context, candidateFiles []scanner.FileInfo, numWorker
 	var quickWg sync.WaitGroup
 	for range numWorkers {
 		quickWg.Go(func() {
-			buf := make([]byte, quickHashSize)
-			hasher := xxh3.New()
+			buf := make([]byte, scanner.QuickHasherBufSize)
 			for item := range quickWorkChan {
-				hash, err := scanner.QuickHashFile(item.Path, item.Size, hasher, buf)
+				hash, err := scanner.HashLeadingBytes(item.Path, item.Size, buf)
 				if err != nil {
-					logError(ctx, err, "quick-hash", item.Path)
+					logError(ctx, err, "leading", item.Path)
 					stats.IncrementErrorCount()
 					continue
 				}
@@ -216,6 +247,66 @@ func quickHash(ctx context.Context, candidateFiles []scanner.FileInfo, numWorker
 	return quickHashGroups
 }
 
+func hashTrailing(ctx context.Context, candidateFiles []fileInfoQuickHash, numWorkers int, stats *model.Stats) map[uint64][]fileInfoQuickHash {
+	if len(candidateFiles) < 2 {
+		return map[uint64][]fileInfoQuickHash{}
+	}
+
+	if numWorkers > len(candidateFiles) {
+		numWorkers = len(candidateFiles)
+	}
+
+	quickWorkChan := make(chan fileInfoQuickHash, len(candidateFiles))
+	quickResultChan := make(chan fileInfoQuickHash, len(candidateFiles))
+
+	// Start workers for quick hashing
+	var quickWg sync.WaitGroup
+	for range numWorkers {
+		quickWg.Go(func() {
+			buf := make([]byte, scanner.QuickHasherBufSize)
+			for item := range quickWorkChan {
+				hash, err := scanner.HashTrailingBytes(item.path, item.size, buf)
+				if err != nil {
+					logError(ctx, err, "trailing", item.path)
+					stats.IncrementErrorCount()
+					continue
+				}
+				select {
+				case quickResultChan <- fileInfoQuickHash{path: item.path, size: item.size, hash: hash}:
+				case <-ctx.Done():
+					return
+				}
+			}
+		})
+	}
+
+	// Send work for quick hashing
+	go func() {
+		defer close(quickWorkChan)
+		for _, file := range candidateFiles {
+			select {
+			case quickWorkChan <- file:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+
+	// Wait for quick hashing workers to finish
+	go func() {
+		quickWg.Wait()
+		close(quickResultChan)
+	}()
+
+	// Collect quick hash results and group by quick hash
+	quickHashGroups := make(map[uint64][]fileInfoQuickHash, len(candidateFiles))
+	for result := range quickResultChan {
+		quickHashGroups[result.hash] = append(quickHashGroups[result.hash], result)
+	}
+
+	return quickHashGroups
+}
+
 // fullHash performs full hashing for candidates, groups by hash.
 func fullHash(ctx context.Context, fullHashCandidates []fileInfoQuickHash, numWorkers int, stats *model.Stats) map[string][]scanner.FileInfo {
 	if numWorkers > len(fullHashCandidates) {
@@ -233,9 +324,9 @@ func fullHash(ctx context.Context, fullHashCandidates []fileInfoQuickHash, numWo
 			hasher := blake3.New()
 			buf := make([]byte, chunkSize)
 			for item := range fullWorkChan {
-				hash, err := scanner.HashFile(item.path, hasher, buf)
+				hash, err := scanner.HashFile(item.path, item.size, hasher, buf)
 				if err != nil {
-					logError(ctx, err, "full-hash", item.path)
+					logError(ctx, err, "full", item.path)
 					stats.IncrementErrorCount()
 					continue
 				}
@@ -284,8 +375,8 @@ func logError(ctx context.Context, err error, action, filePath string) {
 	}
 
 	if filepathErr, ok := errors.AsType[*os.PathError](err); ok {
-		logger.ErrorAttrs(ctx, "failed to "+action+" a file", slog.String("path", filepathErr.Path), slog.String("op", filepathErr.Op), slog.String("err", filepathErr.Err.Error()))
+		logger.ErrorAttrs(ctx, "failed to hash the "+action+" bytes a file", slog.String("path", filepathErr.Path), slog.String("op", filepathErr.Op), slog.String("err", filepathErr.Err.Error()))
 	} else {
-		logger.ErrorAttrs(ctx, "failed to "+action+" a file", slog.String("path", filePath), slog.String("err", err.Error()))
+		logger.ErrorAttrs(ctx, "failed to hash the "+action+" bytes a file", slog.String("path", filePath), slog.String("err", err.Error()))
 	}
 }
