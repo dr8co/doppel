@@ -18,8 +18,11 @@ jobs:
       actions: read
       attestations: write
 
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     steps:
+      - name: Install Dependencies
+        run: brew install zig
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
