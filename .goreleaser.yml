@@ -24,8 +24,8 @@ builds:
           {{- if eq .Arch "arm64"}}CC=$CC{{- end }}
         {{- end }}
         {{- if eq .Os "windows" }}
-          {{- if eq .Arch "amd64" }}CC="zig cc --target=x86_64-windows -O3"{{- end }}
-          {{- if eq .Arch "arm64" }}CC="zig cc --target=aarch64-windows -O3"{{- end }}
+          {{- if eq .Arch "amd64" }}CC=zig cc --target=x86_64-windows -O3{{- end }}
+          {{- if eq .Arch "arm64" }}CC=zig cc --target=aarch64-windows -O3{{- end }}
         {{- end }}
 
     goos:
