@@ -10,7 +10,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// HashFile computes the hash of an entire file.
+// HashFile computes the Blake3 hash of an entire file.
 func HashFile[T integral](filePath string, size T, _ hash.Hash, _ []byte) (string, error) {
 	if int(size) <= QuickHasherBufSize {
 		return hashSmallFile(filePath)
