@@ -17,7 +17,16 @@ builds:
       -s -w -X main.version={{.Version}} -X main.commit={{.Commit}} -X main.date={{.CommitDate}}
 
     env:
-      - CGO_ENABLED=0
+      - CGO_ENABLED=1
+      - >-
+        {{- if eq .Os "darwin" }}
+          {{- if eq .Arch "amd64"}}CC=$CC{{- end }}
+          {{- if eq .Arch "arm64"}}CC=$CC{{- end }}
+        {{- end }}
+        {{- if eq .Os "windows" }}
+          {{- if eq .Arch "amd64" }}CC="zig cc --target=x86_64-windows -O3"{{- end }}
+          {{- if eq .Arch "arm64" }}CC="zig cc --target=aarch64-windows -O3"{{- end }}
+        {{- end }}
 
     goos:
       - linux
@@ -34,6 +43,18 @@ builds:
 
     goarm64:
       - v8.0
+      - v9.0
+
+    overrides:
+      - goos: linux
+        goarch: amd64
+        env:
+          - CGO_ENABLED=0
+
+      - goos: linux
+        goarch: arm64
+        env:
+          - CGO_ENABLED=0
 
     # tool: "go1.24.4"
 
@@ -50,6 +71,7 @@ archives:
 
 checksum:
   name_template: "checksums.txt"
+  algorithm: sha256
 
 source:
   enabled: true
