@@ -72,7 +72,7 @@ archives:
         formats: [ "zip" ]
 
     files:
-      - LICENSE.md
+      - LICENSE
       - README.md
       - docs/*
 
