@@ -21,7 +21,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Install Dependencies
-        run: brew install zig gnupg
+        run: brew install zig gpg2 && ln -s "$(which gpg)" "$(dirname "$(which gpg)")/gpg2"
 
       - name: Checkout
         uses: actions/checkout@v7
