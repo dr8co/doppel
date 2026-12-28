@@ -6,7 +6,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/BurntSushi/toml v1.6.0
 	github.com/briandowns/spinner v1.23.2
-	github.com/urfave/cli/v3 v3.16.0
+	github.com/urfave/cli/v3 v3.16.3
 	github.com/zeebo/blake3 v0.3.0
 	github.com/zeebo/xxh3 v1.2.1
 	golang.org/x/sys v0.51.0
