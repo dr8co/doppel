@@ -28,22 +28,22 @@ func TestValidateRegularFile(t *testing.T) {
 
 	// Create symlink
 	symlink := filepath.Join(tmpDir, "symlink.txt")
-	if err := os.Symlink(tmpFile, symlink); err != nil {
-		t.Fatal(err)
-	}
+	symlinkErr := os.Symlink(tmpFile, symlink)
 
 	tests := []struct {
-		name    string
-		path    string
-		wantErr error
+		name            string
+		path            string
+		wantErr         error
+		requiresSymlink bool
 	}{
 		{
 			name: "valid regular file",
 			path: tmpFile,
 		},
 		{
-			name: "valid symlink to regular file",
-			path: symlink,
+			name:            "valid symlink to regular file",
+			path:            symlink,
+			requiresSymlink: true,
 		},
 		{
 			name:    "directory",
@@ -59,6 +59,9 @@ func TestValidateRegularFile(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.requiresSymlink && symlinkErr != nil {
+				t.Skipf("symlinks are unavailable: %v", symlinkErr)
+			}
 			got, err := ValidateRegularFile(tt.path)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {
@@ -98,22 +101,22 @@ func TestValidateDirectory(t *testing.T) {
 
 	// Create symlink to directory
 	symlink := filepath.Join(tmpDir, "symlink")
-	if err := os.Symlink(tmpDir, symlink); err != nil {
-		t.Fatal(err)
-	}
+	symlinkErr := os.Symlink(tmpDir, symlink)
 
 	tests := []struct {
-		name    string
-		path    string
-		wantErr error
+		name            string
+		path            string
+		wantErr         error
+		requiresSymlink bool
 	}{
 		{
 			name: "valid directory",
 			path: tmpDir,
 		},
 		{
-			name: "valid symlink to directory",
-			path: symlink,
+			name:            "valid symlink to directory",
+			path:            symlink,
+			requiresSymlink: true,
 		},
 		{
 			name:    "regular file",
@@ -129,6 +132,9 @@ func TestValidateDirectory(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.requiresSymlink && symlinkErr != nil {
+				t.Skipf("symlinks are unavailable: %v", symlinkErr)
+			}
 			got, err := ValidateDirectory(tt.path)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) {

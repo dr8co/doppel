@@ -491,18 +491,25 @@ func TestRemoveSubdirectories_EmptyAndSingle(t *testing.T) {
 		t.Errorf("Expected empty result, got %v", result)
 	}
 	// Single directory
-	result = removeSubdirectories([]string{"/foo"})
-	if len(result) != 1 || result[0] != "/foo" {
+	result = removeSubdirectories(nativePaths("/foo"))
+	if len(result) != 1 || result[0] != filepath.FromSlash("/foo") {
 		t.Errorf("Expected [/foo], got %v", result)
 	}
+}
+
+func nativePaths(paths ...string) []string {
+	for i := range paths {
+		paths[i] = filepath.FromSlash(paths[i])
+	}
+	return paths
 }
 
 // TestRemoveSubdirectories_NoSubdirectories tests that removeSubdirectories
 // returns the same input when there are no subdirectories.
 func TestRemoveSubdirectories_NoSubdirectories(t *testing.T) {
-	dirs := []string{"/a", "/b", "/c"}
+	dirs := nativePaths("/a", "/b", "/c")
 	result := removeSubdirectories(dirs)
-	expected := []string{"/a", "/b", "/c"}
+	expected := nativePaths("/a", "/b", "/c")
 	if len(result) != 3 {
 		t.Errorf("Expected 3 directories, got %d: %v", len(result), result)
 	}
@@ -515,9 +522,9 @@ func TestRemoveSubdirectories_NoSubdirectories(t *testing.T) {
 
 // TestRemoveSubdirectories_RemovesSubdirs validates that removeSubdirectories correctly removes subdirectory paths.
 func TestRemoveSubdirectories_RemovesSubdirs(t *testing.T) {
-	dirs := []string{"/foo", "/foo/bar", "/foo/bar/baz", "/baz"}
+	dirs := nativePaths("/foo", "/foo/bar", "/foo/bar/baz", "/baz")
 	result := removeSubdirectories(dirs)
-	expected := []string{"/baz", "/foo"}
+	expected := nativePaths("/baz", "/foo")
 	if len(result) != 2 {
 		t.Errorf("Expected 2 directories, got %d: %v", len(result), result)
 	}
@@ -531,20 +538,20 @@ func TestRemoveSubdirectories_RemovesSubdirs(t *testing.T) {
 // TestRemoveSubdirectories_SiblingSubdirs verifies that sibling subdirectories are correctly removed,
 // leaving only the parent.
 func TestRemoveSubdirectories_SiblingSubdirs(t *testing.T) {
-	dirs := []string{"/foo", "/foo/bar", "/foo/baz", "/foo/bar/qux"}
+	dirs := nativePaths("/foo", "/foo/bar", "/foo/baz", "/foo/bar/qux")
 	result := removeSubdirectories(dirs)
 
-	if len(result) != 1 || result[0] != "/foo" {
+	if len(result) != 1 || result[0] != filepath.FromSlash("/foo") {
 		t.Errorf("Expected only /foo, got %v", result)
 	}
 }
 
 // TestRemoveSubdirectories_MixedOrder verifies that removeSubdirectories correctly handles paths in mixed order.
 func TestRemoveSubdirectories_MixedOrder(t *testing.T) {
-	dirs := []string{"/foo/bar", "/foo", "/baz", "/foo/bar/baz"}
+	dirs := nativePaths("/foo/bar", "/foo", "/baz", "/foo/bar/baz")
 	result := removeSubdirectories(dirs)
 
-	expected := []string{"/baz", "/foo"}
+	expected := nativePaths("/baz", "/foo")
 	if len(result) != 2 {
 		t.Errorf("Expected 2 directories, got %d: %v", len(result), result)
 	}
@@ -558,10 +565,11 @@ func TestRemoveSubdirectories_MixedOrder(t *testing.T) {
 
 // TestRemoveSubdirectories_DuplicatePaths verifies that the function handles duplicate and identical paths properly.
 func TestRemoveSubdirectories_DuplicatePaths(t *testing.T) {
-	dirs := []string{"/foo", "/foo", "/foo/bar", "/foo/bar"}
+	dirs := nativePaths("/foo", "/foo", "/foo/bar", "/foo/bar")
 	result := removeSubdirectories(dirs)
 
-	if len(result) != 2 && result[0] != "/foo" && result[1] != "/foo" {
+	foo := filepath.FromSlash("/foo")
+	if len(result) != 2 || result[0] != foo || result[1] != foo {
 		t.Errorf("Expected only [/foo /foo], got %v", result)
 	}
 }
@@ -570,17 +578,17 @@ func TestRemoveSubdirectories_DuplicatePaths(t *testing.T) {
 // a parent directory when its child directory is listed first.
 func TestRemoveSubdirectories_ParentIsSubdirOfChild(t *testing.T) {
 	// Should not remove parent if child comes first
-	dirs := []string{"/foo/bar", "/foo"}
+	dirs := nativePaths("/foo/bar", "/foo")
 	result := removeSubdirectories(dirs)
 
-	if len(result) != 1 || result[0] != "/foo" {
+	if len(result) != 1 || result[0] != filepath.FromSlash("/foo") {
 		t.Errorf("Expected only /foo, got %v", result)
 	}
 }
 
 // TestRemoveSubdirectories_MultipleSubdirectories tests the removal of subdirectories from a list with multiple input paths.
 func TestRemoveSubdirectories_MultipleSubdirectories(t *testing.T) {
-	dirs := []string{
+	dirs := nativePaths(
 		"/foo",
 		"/foo/bar",
 		"/foo", // duplicate
@@ -600,9 +608,9 @@ func TestRemoveSubdirectories_MultipleSubdirectories(t *testing.T) {
 		"/a-b",
 		"/a/b",
 		"/a/b/c",
-	}
+	)
 
-	expected := []string{
+	expected := nativePaths(
 		"/a",
 		"/a-b",
 		"/foo",
@@ -612,7 +620,7 @@ func TestRemoveSubdirectories_MultipleSubdirectories(t *testing.T) {
 		"/tmp",
 		"/usr/local",
 		"/usr/share",
-	}
+	)
 
 	result := removeSubdirectories(dirs)
 	if len(result) != len(expected) {
