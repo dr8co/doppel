@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"charm.land/lipgloss/v2"
+	"golang.org/x/term"
 )
 
 // PrettyHandler implements [slog.Handler] for human-friendly terminal output.
@@ -52,6 +53,7 @@ type prettyStyles struct {
 	attrKey   lipgloss.Style
 	attrValue lipgloss.Style
 	bracket   lipgloss.Style
+	other     lipgloss.Style
 }
 
 // NewPrettyHandler creates a new pretty handler.
@@ -59,7 +61,7 @@ func NewPrettyHandler(w io.Writer, opts *slog.HandlerOptions) *PrettyHandler {
 	if opts == nil {
 		opts = &slog.HandlerOptions{}
 	}
-	hasDark := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
+	hasDark := hasDarkBackground(w)
 	lightDark := lipgloss.LightDark(hasDark)
 
 	styles := &prettyStyles{
@@ -73,6 +75,7 @@ func NewPrettyHandler(w io.Writer, opts *slog.HandlerOptions) *PrettyHandler {
 		attrKey:   lipgloss.NewStyle().Foreground(lightDark(lipgloss.Color("#0f00e4"), lipgloss.Color("#8578fa"))),
 		attrValue: lipgloss.NewStyle().Foreground(lightDark(lipgloss.Color("#757575"), lipgloss.Color("#888888"))),
 		bracket:   lipgloss.NewStyle().Foreground(lightDark(lipgloss.Color("#666666"), lipgloss.Color("#858585"))),
+		other:     lipgloss.NewStyle().Foreground(lightDark(lipgloss.Color("#af0089ff"), lipgloss.Color("#ff3ed5ff"))),
 	}
 
 	return &PrettyHandler{
@@ -89,6 +92,14 @@ func NewPrettyHandler(w io.Writer, opts *slog.HandlerOptions) *PrettyHandler {
 			},
 		},
 	}
+}
+
+func hasDarkBackground(w io.Writer) bool {
+	out, ok := w.(*os.File)
+	if !ok || !term.IsTerminal(int(os.Stdin.Fd())) || !term.IsTerminal(int(out.Fd())) {
+		return true
+	}
+	return lipgloss.HasDarkBackground(os.Stdin, out)
 }
 
 // clone creates a copy of the handler with the same options and renderer.
@@ -215,9 +226,7 @@ func (h *PrettyHandler) getLevelStyle(level slog.Level) lipgloss.Style {
 	case slog.LevelError:
 		return h.styles.err
 	default:
-		hasDark := lipgloss.HasDarkBackground(os.Stdin, os.Stdout)
-		lightDark := lipgloss.LightDark(hasDark)
-		return lipgloss.NewStyle().Foreground(lightDark(lipgloss.Color("#af0089ff"), lipgloss.Color("#ff3ed5ff")))
+		return h.styles.other
 	}
 }
 

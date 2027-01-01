@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/urfave/cli/v3"
+	"golang.org/x/term"
 
 	"github.com/dr8co/doppel/internal/clean"
 	"github.com/dr8co/doppel/internal/config"
@@ -157,7 +158,7 @@ func cleanDuplicatesCmd(ctx context.Context, c *cli.Command, loaded *config.Conf
 	}
 
 	if !dryRun && !c.Bool("yes") {
-		if !isTerminal(os.Stdin) {
+		if !term.IsTerminal(int(os.Stdin.Fd())) {
 			return errors.New("clean requires --yes when standard input is not a terminal")
 		}
 		_, _ = fmt.Fprintf(os.Stderr, "About to %s %d duplicate file(s), keeping one per group. Continue? [y/N] ", cleanCfg.Mode, len(targets))
@@ -330,9 +331,4 @@ func cleanInputs(c *cli.Command, cfg *config.FindConfig) ([]string, []string, bo
 	}
 	filterConfig, err := filter.BuildConfig(cfg.ExcludeDirs, cfg.ExcludeFiles, minSize, maxSize, cfg.Exclude)
 	return directories, nil, false, filterConfig, err
-}
-
-func isTerminal(file *os.File) bool {
-	info, err := file.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
